@@ -81,9 +81,9 @@ pub(crate) fn read_backup(zip_path: &Path, sync_in_progress: bool) -> Result<Bac
     // A backup made before projects existed has the Gridfinity selection instead.
     let projects = match decode::<Vec<PrintProject>>(read(store::PROJECTS_FILE)?, store::PROJECTS_FILE)? {
         Some(p) => p,
-        None => Store::projects_from_gridfinity(
-            decode::<GridfinitySelection>(read(store::GRIDFINITY_FILE)?, store::GRIDFINITY_FILE)?.unwrap_or_default(),
-        ),
+        None => decode::<GridfinitySelection>(read(store::GRIDFINITY_FILE)?, store::GRIDFINITY_FILE)?
+            .map(Store::projects_from_gridfinity)
+            .unwrap_or_default(),
     };
     let covers_prefix = format!("{prefix}{}/", store::COVERS_FOLDER);
     let mut covers = vec![];

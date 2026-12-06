@@ -12,6 +12,8 @@ use egui::{RichText, Ui};
 use egui_phosphor::regular as icon;
 use spooly_core::backup::{self, RestoreError};
 use spooly_core::settings::HistoryImport;
+use spooly_core::update;
+use std::sync::mpsc::Receiver;
 
 #[derive(Default)]
 pub struct State {
@@ -19,6 +21,18 @@ pub struct State {
     pub show_tools: bool,
     /// The history import choice being changed, if it is.
     pub import_edit: Option<ImportPick>,
+    pub update: UpdateCheck,
+}
+
+/// The check for a newer release, made the first time Settings opens and on request.
+#[derive(Default)]
+pub enum UpdateCheck {
+    #[default]
+    NotChecked,
+    Checking(Receiver<Result<String, String>>),
+    /// The latest published version.
+    Done(String),
+    Failed,
 }
 
 pub fn show(app: &mut SpoolyApp, ui: &mut Ui) {
@@ -36,9 +50,9 @@ pub fn show(app: &mut SpoolyApp, ui: &mut Ui) {
         ui.add_space(14.0);
         data(app, ui);
         ui.add_space(14.0);
-        tools(app, ui);
+        updates(app, ui);
         ui.add_space(14.0);
-        ui.label(small_dim(format!("Spooly {}", env!("CARGO_PKG_VERSION"))));
+        tools(app, ui);
         ui.add_space(30.0);
     });
 }
@@ -93,6 +107,61 @@ fn general(app: &mut SpoolyApp, ui: &mut Ui) {
         ui.label(small_dim(tr(
             "Closing the window keeps Spooly running in the menu bar (tray on Windows), so syncs and alerts keep working.",
         )));
+    });
+}
+
+fn start_update_check(app: &mut SpoolyApp, ctx: &egui::Context) {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let ctx = ctx.clone();
+    std::thread::spawn(move || {
+        let _ = tx.send(update::latest_version());
+        ctx.request_repaint();
+    });
+    app.settings.update = UpdateCheck::Checking(rx);
+}
+
+fn updates(app: &mut SpoolyApp, ui: &mut Ui) {
+    if matches!(app.settings.update, UpdateCheck::NotChecked) {
+        start_update_check(app, ui.ctx());
+    }
+    if let UpdateCheck::Checking(rx) = &app.settings.update {
+        match rx.try_recv() {
+            Ok(Ok(v)) => app.settings.update = UpdateCheck::Done(v),
+            Ok(Err(_)) | Err(std::sync::mpsc::TryRecvError::Disconnected) => app.settings.update = UpdateCheck::Failed,
+            Err(std::sync::mpsc::TryRecvError::Empty) => {}
+        }
+    }
+    let current = env!("CARGO_PKG_VERSION");
+    section_label(ui, &tr("Updates"), None);
+    ui.add_space(4.0);
+    card(ui, None, |ui| {
+        ui.label(trf!("Spooly {}", current));
+        let mut check = false;
+        ui.horizontal(|ui| match &app.settings.update {
+            UpdateCheck::NotChecked | UpdateCheck::Checking(_) => {
+                ui.spinner();
+                ui.label(small_dim(tr("Checking for a new version…")));
+            }
+            UpdateCheck::Done(latest) if update::is_newer(latest, current) => {
+                ui.label(RichText::new(icon::ARROW_CIRCLE_UP).color(AMBER).size(18.0));
+                ui.label(RichText::new(trf!("Spooly {} is available.", latest)).color(AMBER));
+                if ui.button(tr("Download")).clicked() {
+                    let _ = open::that(update::RELEASES_PAGE);
+                }
+            }
+            UpdateCheck::Done(_) => {
+                ui.label(RichText::new(icon::CHECK_CIRCLE).color(ACCENT_TEXT).size(18.0));
+                ui.label(small_dim(tr("You have the latest version.")));
+                check = ui.button(tr("Check again")).clicked();
+            }
+            UpdateCheck::Failed => {
+                ui.label(RichText::new(tr("Could not check for a new version.")).color(AMBER));
+                check = ui.button(tr("Try again")).clicked();
+            }
+        });
+        if check {
+            start_update_check(app, ui.ctx());
+        }
     });
 }
 
@@ -274,7 +343,7 @@ fn privacy(app: &mut SpoolyApp, ui: &mut Ui) {
         ui.spacing_mut().item_spacing.y = 6.0;
         for line in [
             tr("Everything Spooly knows is saved only in its folder on this computer, readable by your user account alone."),
-            tr("No analytics, no ads, no crash reports, no Spooly server. The only connection is to Bambu Lab, when you sign in or sync."),
+            tr("No analytics, no ads, no crash reports, no Spooly server. Spooly connects only to Bambu Lab, when you sign in or sync, and to GitHub, to see if a new version is out."),
             tr("Your Bambu password is never saved; the access key lives in the system keychain until you disconnect."),
         ] {
             ui.horizontal_top(|ui| {

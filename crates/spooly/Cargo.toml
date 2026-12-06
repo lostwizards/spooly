@@ -18,7 +18,7 @@ keyring = "4.2.0"
 notify-rust = "4.19.0"
 open = "5.4.5"
 rfd = "0.18.0"
-spooly-core = { version = "0.1.0", path = "../spooly-core" }
+spooly-core = { version = "0.2.0", path = "../spooly-core" }
 sys-locale = "0.3.2"
 
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]

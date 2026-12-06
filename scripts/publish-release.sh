@@ -78,5 +78,8 @@ read -r answer
 
 git -C "$WORK" commit --quiet -m "Spooly $VERSION"
 git -C "$WORK" tag "$TAG"
-git -C "$WORK" push --quiet "$REMOTE" HEAD:refs/heads/main "refs/tags/$TAG"
+# Branch first, tag after: the tag push is what starts the Release workflow, which has to be
+# known to GitHub by then.
+git -C "$WORK" push --quiet "$REMOTE" HEAD:refs/heads/main
+git -C "$WORK" push --quiet "$REMOTE" "refs/tags/$TAG"
 echo "Published $TAG."

@@ -52,7 +52,7 @@ Download the latest version from the
 
 ### Updating
 
-Download the new version and replace the old app (macOS) or Spooly.exe (Windows). Your data is kept
+**Settings → Updates** tells you when a new version is out. Download it and replace the old app (macOS) or Spooly.exe (Windows). Your data is kept
 in a separate folder (see [Your data](#your-data)), so nothing is lost.
 
 ## Where the data comes from

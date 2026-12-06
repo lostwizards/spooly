@@ -37,7 +37,7 @@ impl Step {
 }
 
 /// Models offered when the printer is picked by hand.
-const MODELS: [&str; 9] = ["A1 mini", "A1", "P1P", "P1S", "P2S", "X1 Carbon", "X1E", "H2D", "H2S"];
+pub(crate) const MODELS: [&str; 9] = ["A1 mini", "A1", "P1P", "P1S", "P2S", "X1 Carbon", "X1E", "H2D", "H2S"];
 
 #[derive(Default)]
 pub struct State {

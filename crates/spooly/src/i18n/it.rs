@@ -1,6 +1,14 @@
 //! Italian translations, keyed by the English source strings.
 
 pub const PAIRS: &[(&str, &str)] = &[
+    ("Updates", "Aggiornamenti"),
+    ("Spooly {}", "Spooly {}"),
+    ("Checking for a new version…", "Controllo se c'è una nuova versione…"),
+    ("Spooly {} is available.", "È disponibile Spooly {}."),
+    ("Download", "Scarica"),
+    ("You have the latest version.", "Hai l'ultima versione."),
+    ("Check again", "Controlla di nuovo"),
+    ("Could not check for a new version.", "Impossibile controllare se c'è una nuova versione."),
     ("Which prints should Spooly import?", "Quali stampe deve importare Spooly?"),
     ("You can change this later in Settings.", "Puoi cambiarlo più tardi nelle Impostazioni."),
     ("My whole history", "Tutto lo storico"),
@@ -488,7 +496,7 @@ pub const PAIRS: &[(&str, &str)] = &[
     ("Looking for your printers…", "Cerco le tue stampanti…"),
     ("Name (optional)", "Nome (facoltativo)"),
     ("Next", "Avanti"),
-    ("No analytics, no ads, no crash reports, no Spooly server. The only connection is to Bambu Lab, when you sign in or sync.", "Niente statistiche, pubblicità, segnalazioni di crash né server di Spooly. L'unica connessione è verso Bambu Lab, quando accedi o sincronizzi."),
+    ("No analytics, no ads, no crash reports, no Spooly server. Spooly connects only to Bambu Lab, when you sign in or sync, and to GitHub, to see if a new version is out.", "Niente analytics, pubblicità, report di crash né server di Spooly. Spooly si collega solo a Bambu Lab, quando accedi o sincronizzi, e a GitHub, per vedere se è uscita una nuova versione."),
     ("No analytics, no ads, no crash reports. Spooly connects to Bambu Lab only, and only if you sign in.", "Niente statistiche, pubblicità o segnalazioni di crash. Spooly si collega solo a Bambu Lab, e solo se accedi."),
     ("No printer is linked to this account.", "Nessuna stampante è collegata a questo account."),
     ("No tracking of any kind", "Nessun tracciamento, di nessun tipo"),

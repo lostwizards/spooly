@@ -130,7 +130,8 @@ fn data_survives_a_relaunch_and_a_backup() {
     assert_eq!(s.spools.len(), 1);
     assert_eq!(s.spools[0].remaining_grams, 320.0);
     assert_eq!(s.queue[0].name, "Big vase");
-    assert_eq!(s.projects.len(), 2, "Gridfinity project created for data without projects, plus Home");
+    assert_eq!(s.projects.len(), 1, "a new install has no projects, only the one created");
+    assert_eq!(s.projects[0].name, "Home");
 
     let zip = dir.path().join("backup.zip");
     backup::export_zip(&s, &zip).unwrap();
@@ -180,4 +181,16 @@ fn covers_saved_after_the_import_are_attached() {
     assert!(Store::save_cover("7", png.get_ref(), &dir));
     s.attach_covers(&["7".to_string()]);
     assert!(s.history[0].cover_url.as_deref().is_some_and(|u| u.ends_with("7.png")));
+}
+
+#[test]
+fn gridfinity_project_only_from_old_data() {
+    let dir = tempfile::tempdir().unwrap();
+    assert!(Store::open(dir.path().join("New")).projects.is_empty(), "a new install has no projects");
+    let old = dir.path().join("Old");
+    std::fs::create_dir_all(&old).unwrap();
+    std::fs::write(old.join(crate::store::GRIDFINITY_FILE), r#"{"included":[],"excluded":[]}"#).unwrap();
+    let s = Store::open(old);
+    assert_eq!(s.projects.len(), 1);
+    assert_eq!(s.projects[0].name, "Gridfinity");
 }

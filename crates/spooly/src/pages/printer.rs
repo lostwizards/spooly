@@ -179,7 +179,7 @@ fn printer_tile(app: &SpoolyApp, ui: &mut Ui, rect: Rect, action: &mut Option<Ac
         let content = ui.available_rect_before_wrap();
         let image_w = 190.0_f32.min(content.width() * 0.45);
         let image_rect = Rect::from_min_size(content.min, Vec2::new(image_w, content.height()));
-        widgets::paint_printer(ui, fit_rect(image_rect, 1253.0 / 985.0), app.store.settings.printer_model.as_deref());
+        widgets::paint_printer(ui, image_rect, app.store.settings.printer_model.as_deref());
         let list = Rect::from_min_max(Pos2::new(image_rect.right() + 14.0, content.top()), content.max);
         if spools.is_empty() {
             ui.painter().text(list.center(), Align2::CENTER_CENTER, tr("No spools in the library"), regular(12.0), TEXT_DIM);
@@ -226,11 +226,6 @@ fn printer_tile(app: &SpoolyApp, ui: &mut Ui, rect: Rect, action: &mut Option<Ac
 }
 
 /// The largest rect of the given aspect ratio centred in `outer`.
-fn fit_rect(outer: Rect, aspect: f32) -> Rect {
-    let w = outer.width().min(outer.height() * aspect);
-    Rect::from_center_size(outer.center(), Vec2::new(w, w / aspect))
-}
-
 // MARK: Spending
 
 /// This month's filament cost, compared with last month, over a small chart of six months.

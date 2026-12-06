@@ -263,10 +263,12 @@ impl Store {
         let projects = if dir.join(PROJECTS_FILE).exists() {
             load_lossy(&dir.join(PROJECTS_FILE), &mut unreadable, &mut partial).unwrap_or_default()
         } else {
-            let selection: GridfinitySelection =
-                std::fs::read(dir.join(GRIDFINITY_FILE)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
-            dirty.projects = true;
-            Self::projects_from_gridfinity(selection)
+            // A new install starts without projects; only data from before projects existed gets
+            // its Gridfinity selection back as a project.
+            let selection: Option<GridfinitySelection> =
+                std::fs::read(dir.join(GRIDFINITY_FILE)).ok().and_then(|b| serde_json::from_slice(&b).ok());
+            dirty.projects = selection.is_some();
+            selection.map(Self::projects_from_gridfinity).unwrap_or_default()
         };
         let settings = Settings::load(&dir.join(SETTINGS_FILE));
         let mut store = Store {

@@ -146,17 +146,35 @@ pub fn empty_state(ui: &mut Ui, glyph: &str, title: &str, detail: &str) {
     });
 }
 
-/// True for the models the bundled picture shows (the A1 family).
-pub fn has_printer_picture(model: Option<&str>) -> bool {
-    model.is_none_or(|m| m.trim().is_empty() || m.to_ascii_uppercase().starts_with("A1"))
+/// The bundled picture of a printer model and its width / height, or None for a model without
+/// one. No model (nothing chosen yet) shows the A1.
+fn printer_picture(model: Option<&str>) -> Option<(egui::ImageSource<'static>, f32)> {
+    let key: String = model.unwrap_or("").chars().filter(|c| c.is_ascii_alphanumeric()).collect::<String>().to_ascii_uppercase();
+    macro_rules! pic {
+        ($file:literal, $w:literal, $h:literal) => {
+            Some((egui::include_image!(concat!("../../../assets/", $file)), $w as f32 / $h as f32))
+        };
+    }
+    match key.as_str() {
+        "" => pic!("printer-a1.png", 640, 503),
+        k if k.starts_with("A1MINI") => pic!("printer-a1-mini.png", 472, 640),
+        k if k.starts_with("A1") => pic!("printer-a1.png", 640, 503),
+        k if k.starts_with("P1P") => pic!("printer-p1p.png", 630, 640),
+        k if k.starts_with("P1S") => pic!("printer-p1s.png", 640, 583),
+        k if k.starts_with("P2S") => pic!("printer-p2s.png", 638, 640),
+        k if k.starts_with("X1E") => pic!("printer-x1e.png", 640, 635),
+        k if k.starts_with("X1C") => pic!("printer-x1-carbon.png", 640, 632),
+        "X1" => pic!("printer-x1.png", 640, 605),
+        k if k.starts_with("H2D") => pic!("printer-h2d.png", 616, 640),
+        k if k.starts_with("H2S") => pic!("printer-h2s.png", 614, 640),
+        _ => None,
+    }
 }
 
-/// The printer's picture in `rect`: the A1 photo, or a printer glyph for the other models.
+/// The printer's picture in `rect`: the model's photo, or a printer glyph for the other models.
 pub fn paint_printer(ui: &Ui, rect: egui::Rect, model: Option<&str>) {
-    if has_printer_picture(model) {
-        egui::Image::new(egui::include_image!("../../../assets/printer-a1.png"))
-            .maintain_aspect_ratio(true)
-            .paint_at(ui, fit_aspect(rect, 1253.0 / 985.0));
+    if let Some((source, aspect)) = printer_picture(model) {
+        egui::Image::new(source).maintain_aspect_ratio(true).paint_at(ui, fit_aspect(rect, aspect));
     } else {
         let size = rect.width().min(rect.height());
         let plate = egui::Rect::from_center_size(rect.center(), Vec2::splat(size));
@@ -172,4 +190,20 @@ fn fit_aspect(rect: egui::Rect, aspect: f32) -> egui::Rect {
         Vec2::new(rect.width(), rect.width() / aspect)
     };
     egui::Rect::from_center_size(rect.center(), size)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::printer_picture;
+
+    #[test]
+    fn every_model_in_the_welcome_has_a_picture() {
+        for m in crate::pages::onboarding::MODELS {
+            assert!(printer_picture(Some(m)).is_some(), "{m}");
+        }
+        for m in ["X1", "X1-Carbon", "H2D Pro", "a1 mini"] {
+            assert!(printer_picture(Some(m)).is_some(), "{m}");
+        }
+        assert!(printer_picture(Some("Some other printer")).is_none());
+    }
 }

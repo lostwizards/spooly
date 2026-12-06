@@ -16,6 +16,7 @@ pub mod settings;
 pub mod store;
 pub mod time;
 pub mod undo;
+pub mod update;
 
 pub use id::Id;
 pub use model::*;
