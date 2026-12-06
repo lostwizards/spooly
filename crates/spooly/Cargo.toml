@@ -1,0 +1,28 @@
+[package]
+name = "spooly"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+auto-launch = "0.6.1"
+chrono = "0.4.45"
+eframe = { version = "0.38.0", default-features = false, features = ["glow", "default_fonts", "accesskit", "clipboard", "links", "persistence"] }
+egui = "0.38"
+egui-phosphor = "0.15.0"
+jiff = "1"
+egui_extras = { version = "0.38.0", features = ["file", "image", "datepicker", "serde"] }
+image = { version = "0.25.10", default-features = false, features = ["png", "jpeg"] }
+keyring = "4.2.0"
+notify-rust = "4.19.0"
+open = "5.4.5"
+rfd = "0.18.0"
+spooly-core = { version = "0.1.0", path = "../spooly-core" }
+sys-locale = "0.3.2"
+
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
+tray-icon = "0.28.0"
+
+[target.'cfg(windows)'.build-dependencies]
+winresource = "0.1"

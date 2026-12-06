@@ -1,0 +1,23 @@
+[workspace]
+resolver = "2"
+members = ["crates/spooly-core", "crates/spooly"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+authors = ["Spooly contributors"]
+
+# Covers are decoded and resized while syncing: unoptimized, the image crates make the first sync
+# of a debug build crawl.
+[profile.dev.package.image]
+opt-level = 3
+
+[profile.dev.package.png]
+opt-level = 3
+
+[profile.dev.package.fdeflate]
+opt-level = 3
+
+[profile.dev.package.miniz_oxide]
+opt-level = 3

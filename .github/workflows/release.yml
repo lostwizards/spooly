@@ -1,0 +1,73 @@
+name: Release
+
+# Runs in the public repository when scripts/publish-release.sh pushes a version tag: builds the
+# macOS app (Apple Silicon + Intel in one) and the Windows .exe, and attaches both to a GitHub
+# release named after the tag.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    if: github.repository == 'lostwizards/spooly'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+      - name: Build for Apple Silicon and Intel
+        run: |
+          cargo build --release --locked --target aarch64-apple-darwin
+          cargo build --release --locked --target x86_64-apple-darwin
+          mkdir -p target/release
+          lipo -create -output target/release/spooly \
+            target/aarch64-apple-darwin/release/spooly \
+            target/x86_64-apple-darwin/release/spooly
+      - name: Bundle Spooly.app
+        run: |
+          scripts/bundle-macos.sh --no-build
+          ditto -c -k --keepParent dist/Spooly.app Spooly-macOS.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: Spooly-macOS.zip
+
+  windows:
+    if: github.repository == 'lostwizards/spooly'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked
+      - name: Package Spooly.exe
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Copy-Item target/release/spooly.exe dist/Spooly.exe
+          Compress-Archive -Path dist/Spooly.exe -DestinationPath Spooly-Windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: Spooly-Windows.zip
+
+  release:
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" Spooly-macOS.zip Spooly-Windows.zip \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "Spooly ${GITHUB_REF_NAME#v}" \
+            --notes "Download **Spooly-macOS.zip** (Apple Silicon and Intel, macOS 11 or later) or **Spooly-Windows.zip** (Windows 10/11, 64-bit). See the README for how to install."
