@@ -363,12 +363,15 @@ fn title_cell(app: &mut SpoolyApp, ui: &mut Ui, e: &PrintHistoryEntry, selected:
     if let Some((id, text)) = &mut app.history.renaming {
         if *id == e.id {
             let r = ui.add(egui::TextEdit::singleline(text).desired_width(ui.available_width()).font(regular(13.0)));
-            r.request_focus();
+            // Check for the end of the edit *before* asking for focus: requesting it first gives
+            // the focus straight back, so Return or a click elsewhere would never commit.
             if r.lost_focus() {
                 let (id, text) = app.history.renaming.take().unwrap();
                 if !ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                     app.store.rename_entry(id, text.trim());
                 }
+            } else if !r.has_focus() {
+                r.request_focus();
             }
             return;
         }

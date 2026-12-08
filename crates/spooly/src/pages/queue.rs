@@ -162,67 +162,74 @@ fn checkbox(ui: &mut Ui, checked: bool, enabled: bool) -> egui::Response {
 fn row(app: &mut SpoolyApp, ui: &mut Ui, item: &PrintQueueItem) {
     let row_top = ui.cursor().top();
     let id = ui.scope_id().with(("queue-row", item.id));
-    let response = ui.horizontal_top(|ui| {
-        ui.spacing_mut().item_spacing.x = 10.0;
-        ui.add_space(4.0);
-        ui.vertical(|ui| {
-            ui.add_space(5.0);
-            let hint = if item.is_completed { tr("Mark as to do") } else { tr("Mark as done") };
-            if checkbox(ui, item.is_completed, true).on_hover_text(hint).clicked() {
-                toggle(app, item);
-            }
-        });
-        ui.vertical(|ui| {
-            ui.set_width((ui.available_width() - 34.0).max(80.0));
+    // The row's right-click target is registered *below* its contents (`UiBuilder::sense`), so the
+    // checkbox, the text fields and the link keep receiving their clicks.
+    let scope = ui.scope_builder(egui::UiBuilder::new().id_salt(("queue-row", item.id)).sense(Sense::click()), |ui| {
+        ui.horizontal_top(|ui| {
+            ui.spacing_mut().item_spacing.x = 10.0;
             ui.add_space(4.0);
-            ui.spacing_mut().item_spacing.y = 3.0;
-            let color = if item.is_completed { TEXT_DIM } else { TEXT };
-            let mut name = item.name.clone();
-            let field = ui.add(
-                egui::TextEdit::singleline(&mut name)
-                    .id(id.with("name"))
-                    .frame(egui::Frame::NONE)
-                    .text_color(color)
-                    .font(regular(13.0))
-                    .hint_text(tr("Name"))
-                    .desired_width(f32::INFINITY),
-            );
-            if field.changed() {
-                app.store.set_queue_item_text(item.id, Some(&name), None);
-            }
-            if field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                start_adding(app);
-            }
-            let editing = field.has_focus() || ui.memory(|m| m.has_focus(id.with("note")));
-            if !item.note.is_empty() || editing {
-                let mut note = item.note.clone();
-                let r = ui.add(
-                    egui::TextEdit::singleline(&mut note)
-                        .id(id.with("note"))
+            ui.vertical(|ui| {
+                ui.add_space(5.0);
+                let hint = if item.is_completed { tr("Mark as to do") } else { tr("Mark as done") };
+                if checkbox(ui, item.is_completed, true).on_hover_text(hint).clicked() {
+                    toggle(app, item);
+                }
+            });
+            ui.vertical(|ui| {
+                ui.set_width((ui.available_width() - 34.0).max(80.0));
+                ui.add_space(4.0);
+                ui.spacing_mut().item_spacing.y = 3.0;
+                let color = if item.is_completed { TEXT_DIM } else { TEXT };
+                let mut name = item.name.clone();
+                let field = ui.add(
+                    egui::TextEdit::singleline(&mut name)
+                        .id(id.with("name"))
                         .frame(egui::Frame::NONE)
-                        .text_color(TEXT_DIM)
-                        .font(regular(12.0))
-                        .hint_text(tr("Add link"))
+                        .text_color(color)
+                        .font(regular(13.0))
+                        .hint_text(tr("Name"))
                         .desired_width(f32::INFINITY),
                 );
-                if r.changed() {
-                    app.store.set_queue_item_text(item.id, None, Some(&note));
+                if field.changed() {
+                    app.store.set_queue_item_text(item.id, Some(&name), None);
                 }
-                if let Some(url) = web_url(&item.note).filter(|_| !r.has_focus()) {
-                    let host = url.split("//").nth(1).and_then(|r| r.split('/').next()).unwrap_or(&url).to_string();
-                    let link = ui
-                        .add(
-                            egui::Button::new(RichText::new(format!("{} {}", icon::LINK, host)).size(10.5).color(ACCENT_TEXT)).frame(false),
-                        )
-                        .on_hover_text(&url);
-                    if link.clicked() {
-                        let _ = open::that(&url);
+                if field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                    start_adding(app);
+                }
+                let editing = field.has_focus() || ui.memory(|m| m.has_focus(id.with("note")));
+                if !item.note.is_empty() || editing {
+                    let mut note = item.note.clone();
+                    let r = ui.add(
+                        egui::TextEdit::singleline(&mut note)
+                            .id(id.with("note"))
+                            .frame(egui::Frame::NONE)
+                            .text_color(TEXT_DIM)
+                            .font(regular(12.0))
+                            .hint_text(tr("Add link"))
+                            .desired_width(f32::INFINITY),
+                    );
+                    if r.changed() {
+                        app.store.set_queue_item_text(item.id, None, Some(&note));
+                    }
+                    if let Some(url) = web_url(&item.note).filter(|_| !r.has_focus()) {
+                        let host = url.split("//").nth(1).and_then(|r| r.split('/').next()).unwrap_or(&url).to_string();
+                        let link = ui
+                            .add(
+                                egui::Button::new(RichText::new(format!("{} {}", icon::LINK, host)).size(10.5).color(ACCENT_TEXT))
+                                    .frame(false),
+                            )
+                            .on_hover_text(&url);
+                        if link.clicked() {
+                            let _ = open::that(&url);
+                        }
                     }
                 }
-            }
-            ui.add_space(4.0);
-        });
+                ui.add_space(4.0);
+            });
+        })
     });
+    let menu_target = scope.response;
+    let response = scope.inner;
     let rect = egui::Rect::from_min_max(
         egui::pos2(ui.max_rect().left(), row_top),
         egui::pos2(ui.max_rect().right(), response.response.rect.bottom()),
@@ -240,7 +247,6 @@ fn row(app: &mut SpoolyApp, ui: &mut Ui, item: &PrintQueueItem) {
     // Separator under the row, starting at the text like an inset list.
     ui.painter().hline((rect.left() + 32.0)..=rect.right(), rect.bottom() + 0.5, Stroke::new(1.0, Color32::from_white_alpha(18)));
     ui.add_space(2.0);
-    let menu_target = ui.interact(rect, id.with("menu"), Sense::click());
     menu_target.context_menu(|ui| {
         let toggle_label = if item.is_completed { tr("Mark as to do") } else { tr("Mark as done") };
         if ui.button(toggle_label).clicked() {

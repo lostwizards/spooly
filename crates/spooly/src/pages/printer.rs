@@ -153,12 +153,14 @@ fn bento_tile(ui: &mut Ui, rect: Rect, title: &str, link: &str, tint: Option<Col
 /// A row inside a tile that opens something of its own (a spool): highlighted on hover.
 fn hover_row(ui: &mut Ui, id: impl std::hash::Hash + std::fmt::Debug, add: impl FnOnce(&mut Ui)) -> bool {
     let where_bg = ui.painter().add(egui::Shape::Noop);
-    let inner = egui::Frame::new().inner_margin(egui::Margin::symmetric(8, 5)).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        add(ui)
+    let scope = ui.scope_builder(egui::UiBuilder::new().id_salt(id).sense(Sense::click()), |ui| {
+        egui::Frame::new().inner_margin(egui::Margin::symmetric(8, 5)).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            add(ui)
+        })
     });
-    let rect = inner.response.rect;
-    let r = ui.interact(rect, ui.scope_id().with(id), Sense::click());
+    let rect = scope.inner.response.rect;
+    let r = scope.response;
     let fill = Color32::from_white_alpha(if r.hovered() { 26 } else { 13 });
     ui.painter().set(where_bg, egui::Shape::rect_filled(rect, CornerRadius::same(8), fill));
     r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked()

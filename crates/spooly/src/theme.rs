@@ -330,12 +330,16 @@ pub fn hover_card<R>(ui: &mut Ui, tint: Option<Color32>, padding: i8, add: impl 
     if tint.is_some() {
         margin.left += 4;
     }
-    let inner = egui::Frame::new().inner_margin(margin).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        add(ui)
+    // The card's click is registered below its contents, so clickable rows inside it still work.
+    let scope = ui.scope_builder(egui::UiBuilder::new().id_salt("hover-card").sense(Sense::click()), |ui| {
+        egui::Frame::new().inner_margin(margin).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            add(ui)
+        })
     });
+    let inner = scope.inner;
     let rect = inner.response.rect;
-    let response = ui.interact(rect, inner.response.id.with("hover-card"), Sense::click());
+    let response = scope.response;
     let hovered = response.hovered() || ui.rect_contains_pointer(rect);
     let t = ui.ctx().animate_bool_with_time(response.id, hovered, 0.12);
     let mut shape = vec![card_shape(rect, 12, tint)];

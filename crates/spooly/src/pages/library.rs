@@ -226,69 +226,85 @@ fn spool_card(
     let where_bg = ui.painter().add(Shape::Noop);
     let mut open = false;
     let mut toggle_stack = false;
-    let inner = egui::Frame::new().inner_margin(10).show(ui, |ui| {
-        ui.set_width(ui.available_width());
-        let full = ui.max_rect();
-        // Spool icon (36 wide) · text column · ⋯ menu (22 wide), 12 and 10 points apart.
-        let text_left = full.left() + 36.0 + 12.0;
-        let text_right = full.right() - 22.0 - 10.0;
-        let column = egui::Rect::from_min_max(egui::pos2(text_left, full.top()), egui::pos2(text_right, full.bottom()));
-        let col = ui.scope_builder(egui::UiBuilder::new().max_rect(column).layout(egui::Layout::top_down(egui::Align::Min)), |ui| {
-            ui.spacing_mut().item_spacing.y = 4.0;
-            let row = ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 6.0;
-                ui.label(RichText::new(i18n::material_name(&s.material)).font(bold(13.0)));
-                pill(ui, &format!("#{}", s.number), Color32::from_white_alpha(28), TEXT_DIM);
-                if s.is_preferred {
-                    ui.label(RichText::new(icon::PUSH_PIN).size(11.0).color(ACCENT_TEXT))
-                        .on_hover_text(tr("Preferred for automatic matching"));
-                }
-                if let Some((count, _, expanded)) = stack {
-                    let badge = format!("×{count} {}", if expanded { icon::CARET_DOWN } else { icon::CARET_RIGHT });
-                    let tip = if expanded { tr("Close the stack") } else { tr("Show the spools of the stack") };
-                    if pill(ui, &badge, ACCENT, Color32::WHITE).on_hover_text(tip).on_hover_cursor(egui::CursorIcon::PointingHand).clicked()
-                    {
-                        toggle_stack = true;
+    // The card's click is registered below its contents, so the ⋯ menu and the stack badge
+    // inside it still get their own clicks.
+    let card = ui.scope_builder(egui::UiBuilder::new().id_salt(("spool-card", s.id)).sense(Sense::click()), |ui| {
+        egui::Frame::new().inner_margin(10).show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            let full = ui.max_rect();
+            // Spool icon (36 wide) · text column · ⋯ menu (22 wide), 12 and 10 points apart.
+            let text_left = full.left() + 36.0 + 12.0;
+            let text_right = full.right() - 22.0 - 10.0;
+            let column = egui::Rect::from_min_max(egui::pos2(text_left, full.top()), egui::pos2(text_right, full.bottom()));
+            let col = ui.scope_builder(egui::UiBuilder::new().max_rect(column).layout(egui::Layout::top_down(egui::Align::Min)), |ui| {
+                ui.spacing_mut().item_spacing.y = 4.0;
+                let row = ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 6.0;
+                    ui.label(RichText::new(i18n::material_name(&s.material)).font(bold(13.0)));
+                    pill(ui, &format!("#{}", s.number), Color32::from_white_alpha(28), TEXT_DIM);
+                    if s.is_preferred {
+                        ui.label(RichText::new(icon::PUSH_PIN).size(11.0).color(ACCENT_TEXT))
+                            .on_hover_text(tr("Preferred for automatic matching"));
                     }
-                }
+                    if let Some((count, _, expanded)) = stack {
+                        let badge = format!("×{count} {}", if expanded { icon::CARET_DOWN } else { icon::CARET_RIGHT });
+                        let tip = if expanded { tr("Close the stack") } else { tr("Show the spools of the stack") };
+                        if pill(ui, &badge, ACCENT, Color32::WHITE)
+                            .on_hover_text(tip)
+                            .on_hover_cursor(egui::CursorIcon::PointingHand)
+                            .clicked()
+                        {
+                            toggle_stack = true;
+                        }
+                    }
+                });
+                let grams = format!("{} g", s.remaining_grams.floor() as i64);
+                ui.painter().text(
+                    egui::pos2(text_right, row.response.rect.center().y),
+                    egui::Align2::RIGHT_CENTER,
+                    grams,
+                    bold(12.0),
+                    level,
+                );
+                let row = ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    ui.set_min_height(14.0);
+                    if !s.brand.trim().is_empty() {
+                        brand_badge(ui, &s.brand, 14.0);
+                        ui.label(RichText::new(&s.brand).size(10.0).color(TEXT_DIM));
+                    }
+                });
+                let info = match stack {
+                    Some((_, total, _)) => trf!("{} g in total", total.floor() as i64),
+                    None => trf!("of {}", i18n::grams(s.capacity_grams)),
+                };
+                ui.painter().text(
+                    egui::pos2(text_right, row.response.rect.center().y),
+                    egui::Align2::RIGHT_CENTER,
+                    info,
+                    regular(10.0),
+                    TEXT_DIM,
+                );
+                ui.add_space(1.0);
+                progress_bar(ui, s.remaining_grams.min(s.capacity_grams) / s.capacity_grams.max(1.0), level, column.width());
+                overflow_warning(app, ui, s);
             });
-            let grams = format!("{} g", s.remaining_grams.floor() as i64);
-            ui.painter().text(egui::pos2(text_right, row.response.rect.center().y), egui::Align2::RIGHT_CENTER, grams, bold(12.0), level);
-            let row = ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 4.0;
-                ui.set_min_height(14.0);
-                if !s.brand.trim().is_empty() {
-                    brand_badge(ui, &s.brand, 14.0);
-                    ui.label(RichText::new(&s.brand).size(10.0).color(TEXT_DIM));
-                }
-            });
-            let info = match stack {
-                Some((_, total, _)) => trf!("{} g in total", total.floor() as i64),
-                None => trf!("of {}", i18n::grams(s.capacity_grams)),
-            };
-            ui.painter().text(
-                egui::pos2(text_right, row.response.rect.center().y),
-                egui::Align2::RIGHT_CENTER,
-                info,
-                regular(10.0),
-                TEXT_DIM,
-            );
-            ui.add_space(1.0);
-            progress_bar(ui, s.remaining_grams.min(s.capacity_grams) / s.capacity_grams.max(1.0), level, column.width());
-            overflow_warning(app, ui, s);
-        });
-        let used = col.response.rect;
-        let middle = used.center().y;
-        paint_spool(ui.painter(), egui::Rect::from_center_size(egui::pos2(full.left() + 18.0, middle), Vec2::splat(32.0)), &s.color);
-        let menu_rect = egui::Rect::from_center_size(egui::pos2(full.right() - 11.0, middle), Vec2::splat(22.0));
-        let r = ui
-            .put(menu_rect, egui::Button::new(RichText::new(icon::DOTS_THREE_CIRCLE).size(18.0).color(ACCENT_TEXT)).frame(false))
-            .on_hover_text(tr("More actions"));
-        egui::Popup::menu(&r).show(|ui| spool_menu(app, ui, s, placement));
-        ui.advance_cursor_after_rect(egui::Rect::from_min_max(full.min, egui::pos2(full.right(), used.bottom().max(full.top() + 40.0))));
+            let used = col.response.rect;
+            let middle = used.center().y;
+            paint_spool(ui.painter(), egui::Rect::from_center_size(egui::pos2(full.left() + 18.0, middle), Vec2::splat(32.0)), &s.color);
+            let menu_rect = egui::Rect::from_center_size(egui::pos2(full.right() - 11.0, middle), Vec2::splat(22.0));
+            let r = ui
+                .put(menu_rect, egui::Button::new(RichText::new(icon::DOTS_THREE_CIRCLE).size(18.0).color(ACCENT_TEXT)).frame(false))
+                .on_hover_text(tr("More actions"));
+            egui::Popup::menu(&r).show(|ui| spool_menu(app, ui, s, placement));
+            ui.advance_cursor_after_rect(egui::Rect::from_min_max(
+                full.min,
+                egui::pos2(full.right(), used.bottom().max(full.top() + 40.0)),
+            ));
+        })
     });
-    let rect = inner.response.rect;
-    let click = ui.interact(rect, ui.scope_id().with(("spool-card", s.id)), Sense::click());
+    let rect = card.inner.response.rect;
+    let click = card.response;
     if click.clicked() {
         open = true;
     }
@@ -466,10 +482,12 @@ fn weigh_dialog(app: &mut SpoolyApp, ctx: &egui::Context) {
         ui.add_space(6.0);
         ui.horizontal(|ui| {
             let r = ui.add(egui::TextEdit::singleline(text).desired_width(100.0).hint_text(i18n::editable(spool.remaining_grams)));
-            r.request_focus();
             ui.label("g");
+            // As in the history's rename: check Return before keeping the focus in the field.
             if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
                 save = parse_decimal(text);
+            } else if !r.has_focus() {
+                r.request_focus();
             }
         });
         ui.add_space(8.0);

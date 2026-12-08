@@ -390,46 +390,49 @@ fn project_row(app: &mut SpoolyApp, ui: &mut Ui, p: &ProjectStats, filament_tota
     if filament_total > 0.0 && p.prints_cost > 0.0 {
         parts.push(trf!("{} of filament spending", i18n::percent(p.prints_cost / filament_total)));
     }
-    let row = ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 10.0;
-        match p.cover() {
-            Some(e) => widgets::cover(ui, e, 34.0),
-            None => {
-                let (r, _) = ui.allocate_exact_size(Vec2::splat(34.0), Sense::hover());
-                ui.painter().text(r.center(), Align2::CENTER_CENTER, icon::FOLDER_SIMPLE, regular(18.0), TEXT_DIM);
-            }
-        }
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+    // The row's click is registered below its contents, so the ⋯ menu and the caret keep theirs.
+    let row = ui.scope_builder(egui::UiBuilder::new().id_salt(&key).sense(Sense::click()), |ui| {
+        ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 10.0;
-            let more = ui
-                .add(egui::Button::new(RichText::new(icon::DOTS_THREE_CIRCLE).size(17.0).color(ACCENT_TEXT)).frame(false))
-                .on_hover_text(tr("More actions"));
-            egui::Popup::menu(&more).show(|ui| {
-                if ui.button(tr("Edit")).clicked() {
-                    app.money.editing_project = Some(p.project.id);
-                    ui.close();
+            match p.cover() {
+                Some(e) => widgets::cover(ui, e, 34.0),
+                None => {
+                    let (r, _) = ui.allocate_exact_size(Vec2::splat(34.0), Sense::hover());
+                    ui.painter().text(r.center(), Align2::CENTER_CENTER, icon::FOLDER_SIMPLE, regular(18.0), TEXT_DIM);
                 }
-                if ui.button(RichText::new(tr("Delete")).color(DANGER)).clicked() {
-                    delete_project_alert(app, p.project.id, &p.project.name);
-                    ui.close();
-                }
-            });
-            let caret = if open { icon::CARET_DOWN } else { icon::CARET_RIGHT };
-            if ui.add(egui::Button::new(RichText::new(caret).font(bold(11.0)).color(TEXT_DIM)).frame(false)).clicked() {
-                toggle(app, &key);
             }
-            ui.label(RichText::new(i18n::euros(p.total())).font(semibold(15.0)));
-            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                ui.vertical(|ui| {
-                    ui.spacing_mut().item_spacing.y = 2.0;
-                    let name = if p.project.name.is_empty() { tr("(no name)") } else { p.project.name.clone() };
-                    ui.add(egui::Label::new(RichText::new(name).font(sf(13.0, Weight::Medium))).truncate());
-                    ui.add(egui::Label::new(RichText::new(parts.join(" · ")).size(10.0).color(TEXT_DIM)).truncate());
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.spacing_mut().item_spacing.x = 10.0;
+                let more = ui
+                    .add(egui::Button::new(RichText::new(icon::DOTS_THREE_CIRCLE).size(17.0).color(ACCENT_TEXT)).frame(false))
+                    .on_hover_text(tr("More actions"));
+                egui::Popup::menu(&more).show(|ui| {
+                    if ui.button(tr("Edit")).clicked() {
+                        app.money.editing_project = Some(p.project.id);
+                        ui.close();
+                    }
+                    if ui.button(RichText::new(tr("Delete")).color(DANGER)).clicked() {
+                        delete_project_alert(app, p.project.id, &p.project.name);
+                        ui.close();
+                    }
+                });
+                let caret = if open { icon::CARET_DOWN } else { icon::CARET_RIGHT };
+                if ui.add(egui::Button::new(RichText::new(caret).font(bold(11.0)).color(TEXT_DIM)).frame(false)).clicked() {
+                    toggle(app, &key);
+                }
+                ui.label(RichText::new(i18n::euros(p.total())).font(semibold(15.0)));
+                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                    ui.vertical(|ui| {
+                        ui.spacing_mut().item_spacing.y = 2.0;
+                        let name = if p.project.name.is_empty() { tr("(no name)") } else { p.project.name.clone() };
+                        ui.add(egui::Label::new(RichText::new(name).font(sf(13.0, Weight::Medium))).truncate());
+                        ui.add(egui::Label::new(RichText::new(parts.join(" · ")).size(10.0).color(TEXT_DIM)).truncate());
+                    });
                 });
             });
-        });
+        })
     });
-    if ui.interact(row.response.rect, ui.scope_id().with(&key), Sense::click()).clicked() {
+    if row.response.clicked() {
         toggle(app, &key);
     }
     if !open {
