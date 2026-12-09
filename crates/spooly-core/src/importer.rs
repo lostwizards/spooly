@@ -55,7 +55,11 @@ pub fn parse_slice_info(xml: &str) -> Option<Vec<SliceInfoItem>> {
                         if grams > 0.0 {
                             items.push(SliceInfoItem {
                                 plate: current_plate,
-                                material: attrs.get("type").cloned().unwrap_or_else(|| UNKNOWN_FILAMENT.into()),
+                                material: crate::filament_ids::resolve_material(
+                                    attrs.get("tray_info_idx").map(String::as_str),
+                                    attrs.get("type").cloned(),
+                                )
+                                .unwrap_or_else(|| UNKNOWN_FILAMENT.into()),
                                 color: color::normalized(attrs.get("color").map(String::as_str).unwrap_or(UNKNOWN_FILAMENT)),
                                 grams,
                             });
@@ -198,13 +202,14 @@ mod tests {
               <filament id="2" type="PETG" color="#000000" used_g="0"/>
             </plate>
             <plate><metadata key="index" value="3"/>
-              <filament id="1" type="PLA" color="#ffffff" used_g="4"/>
+              <filament id="1" tray_info_idx="GFA01" type="PLA" color="#ffffff" used_g="4"/>
             </plate></config>"##;
         let items = parse_slice_info(xml).unwrap();
         assert_eq!(items.len(), 2);
         assert_eq!(items[0], SliceInfoItem { plate: 1, material: "PLA".into(), color: "#00AE42".into(), grams: 12.5 });
         assert_eq!(items[1].plate, 3);
         assert_eq!(items[1].color, "#FFFFFF");
+        assert_eq!(items[1].material, "PLA Matte");
     }
 
     #[test]

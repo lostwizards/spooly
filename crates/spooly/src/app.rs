@@ -774,15 +774,12 @@ impl eframe::App for SpoolyApp {
                 }
             }
         }
-        // Closing the window keeps Spooly running in the menu bar / tray.
+        // Closing the window hides it and keeps Spooly running in the menu bar / tray
+        // (eframe keeps calling `logic` for hidden windows, so syncs and the tray still work).
         #[cfg(any(target_os = "macos", target_os = "windows"))]
         if ctx.input(|i| i.viewport().close_requested()) && !self.quitting && self.tray.is_some() {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            if cfg!(target_os = "macos") {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
-            } else {
-                ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
-            }
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
         }
         let focused = ctx.input(|i| i.viewport().focused.unwrap_or(true));
         if focused && !self.was_focused {

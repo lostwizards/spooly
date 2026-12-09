@@ -148,8 +148,11 @@ pub fn outcome(status: Option<i64>, end: Option<Date>, now: Date) -> PrintOutcom
 pub fn filaments(task: &Value, total_weight: f64) -> Vec<RemoteFilament> {
     let mapping: Vec<&Value> = task.get("amsDetailMapping").and_then(Value::as_array).map(|a| a.iter().collect()).unwrap_or_default();
     let filament = |slot: Option<&Value>, grams: f64| {
-        let material =
+        let reported =
             non_empty(slot.and_then(|s| s.get("targetFilamentType"))).or_else(|| non_empty(slot.and_then(|s| s.get("filamentType"))));
+        // The preset ID tells PLA Matte from PLA, which the type alone does not.
+        let preset = ["targetFilamentId", "filamentId", "trayInfoIdx"].iter().find_map(|k| non_empty(slot.and_then(|s| s.get(*k))));
+        let material = crate::filament_ids::resolve_material(preset.as_deref(), reported);
         let color = non_empty(slot.and_then(|s| s.get("targetColor")))
             .or_else(|| non_empty(slot.and_then(|s| s.get("sourceColor"))))
             .and_then(|c| normalized_hex(&c));
@@ -378,6 +381,8 @@ mod tests {
         assert_eq!(f[1].material.as_deref(), Some("PETG"));
         let single = json!({"weight": 12, "amsDetailMapping": []});
         assert_eq!(filaments(&single, 12.0), vec![RemoteFilament { material: None, color: None, grams: 12.0 }]);
+        let matte = json!({"weight": 5, "amsDetailMapping": [{"filamentType": "PLA", "filamentId": "GFA01", "sourceColor": "FFFFFFFF"}]});
+        assert_eq!(filaments(&matte, 5.0)[0].material.as_deref(), Some("PLA Matte"));
     }
 
     #[test]

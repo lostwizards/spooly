@@ -6,6 +6,7 @@ pub mod msg;
 pub mod backup;
 pub mod cloud;
 pub mod color;
+pub mod filament_ids;
 pub mod grouping;
 pub mod id;
 pub mod importer;

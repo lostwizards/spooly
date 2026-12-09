@@ -68,23 +68,59 @@ pub fn filament_match_key(material: &str, color: &str) -> String {
     format!("{}|{}", material.trim().to_lowercase(), color.trim().to_lowercase())
 }
 
-/// First word of a material, lowercased: "PLA Matte", "PLA Basic" and "PLA" are all "pla", while
-/// "PLA-CF" and "PETG" stay apart.
-pub fn base_material(material: &str) -> String {
-    material.to_lowercase().split_whitespace().next().unwrap_or("").to_string()
+/// Base plastics, used to put the base first whatever order the words were typed in.
+const BASE_PLASTICS: [&str; 20] = [
+    "pla", "pla+", "petg", "pet", "pctg", "abs", "asa", "tpu", "pa", "pa6", "paht", "ppa", "pc", "pva", "pp", "pe", "pps", "hips", "bvoh",
+    "pha",
+];
+
+/// Material normalized for matching: lowercase, base plastic first, the other words sorted, and
+/// "Basic" dropped. "PLA Matte", "Matte PLA" and "pla  matte" are all "pla matte"; "PLA Basic"
+/// is "pla". "PLA-CF" stays one word, apart from "PLA".
+pub fn canonical_material(material: &str) -> String {
+    let lower = material.to_lowercase();
+    let mut words: Vec<&str> = lower.split_whitespace().filter(|w| *w != "basic").collect();
+    let Some(base_pos) = words.iter().position(|w| BASE_PLASTICS.contains(w)).or((!words.is_empty()).then_some(0)) else {
+        return String::new();
+    };
+    let base = words.remove(base_pos);
+    words.sort_unstable();
+    std::iter::once(base).chain(words).collect::<Vec<_>>().join(" ")
 }
 
-/// Looser pairing, used when no spool has exactly the print's material and hex: among `spools`
-/// of the same base material, the ones whose color the print's color most likely is.
+/// Base plastic of a material, lowercased: "PLA Matte", "Matte PLA", "PLA+" and "PLA" are all
+/// "pla", while "PLA-CF" and "PETG" stay apart.
+pub fn base_material(material: &str) -> String {
+    let canonical = canonical_material(material);
+    let first = canonical.split(' ').next().unwrap_or("");
+    first.strip_suffix('+').filter(|b| !b.is_empty()).unwrap_or(first).to_string()
+}
+
+/// true if two materials are the same for matching ("PLA Basic" and "PLA", "Matte PLA" and "PLA Matte").
+pub fn same_material(a: &str, b: &str) -> bool {
+    let a = canonical_material(a);
+    !a.is_empty() && a == canonical_material(b)
+}
+
+/// Looser pairing, used when no spool has exactly the print's material and hex: the spools whose
+/// color the print's color most likely is, looked for first among spools of the same material
+/// (a PLA Matte print goes to a PLA Matte spool of a close color), then among the same base
+/// material (a plain PLA spool, or PLA Matte for a PLA print).
 pub fn similar_spools<'a>(material: &str, color: &str, spools: &[&'a FilamentSpool]) -> Vec<&'a FilamentSpool> {
+    let closest = |pool: Vec<&'a FilamentSpool>| -> Vec<&'a FilamentSpool> {
+        let colors: Vec<String> = pool.iter().map(|s| s.color.clone()).collect();
+        let Some(matched) = color::best_match(color, &colors) else { return vec![] };
+        pool.into_iter().filter(|s| s.color.to_uppercase() == matched).collect()
+    };
+    let same = closest(spools.iter().copied().filter(|s| same_material(&s.material, material)).collect());
+    if !same.is_empty() {
+        return same;
+    }
     let base = base_material(material);
     if base.is_empty() {
         return vec![];
     }
-    let same: Vec<&FilamentSpool> = spools.iter().copied().filter(|s| base_material(&s.material) == base).collect();
-    let colors: Vec<String> = same.iter().map(|s| s.color.clone()).collect();
-    let Some(matched) = color::best_match(color, &colors) else { return vec![] };
-    same.into_iter().filter(|s| s.color.to_uppercase() == matched).collect()
+    closest(spools.iter().copied().filter(|s| base_material(&s.material) == base).collect())
 }
 
 // MARK: - Filament library

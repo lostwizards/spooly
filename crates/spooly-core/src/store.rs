@@ -635,9 +635,10 @@ impl Store {
 
     // MARK: - Automatic matching
 
-    /// Spool to charge a print to: among the active spools with the same material/color that were
-    /// already in the library when the print happened, the preferred one if any, otherwise the most
-    /// consumed in proportion to its size. Falls back to similar colors of the same base material.
+    /// Spool to charge a print to: among the active spools with the same material (see
+    /// `same_material`) and color that were already in the library when the print happened, the
+    /// preferred one if any, otherwise the most consumed in proportion to its size. Falls back to
+    /// similar colors of the same material, then of the same base material.
     fn best_spool_index(&self, e: &PrintHistoryEntry) -> Option<usize> {
         if !e.has_known_filament() {
             return None;
@@ -646,8 +647,12 @@ impl Store {
         let available: Vec<usize> = (0..self.spools.len())
             .filter(|&i| !self.spools[i].is_archived && saved_precision(self.spools[i].date_added) < entry_date)
             .collect();
-        let key = e.match_key();
-        let exact: Vec<usize> = available.iter().copied().filter(|&i| self.spools[i].match_key() == key).collect();
+        let color = e.color.trim().to_uppercase();
+        let exact: Vec<usize> = available
+            .iter()
+            .copied()
+            .filter(|&i| same_material(&self.spools[i].material, &e.material) && self.spools[i].color.trim().to_uppercase() == color)
+            .collect();
         if !exact.is_empty() {
             return self.preferred_or_most_consumed(&exact);
         }
@@ -657,8 +662,7 @@ impl Store {
         if similar.is_empty() {
             return None;
         }
-        let material = e.material.trim().to_lowercase();
-        let same: Vec<usize> = similar.iter().copied().filter(|&i| self.spools[i].material.trim().to_lowercase() == material).collect();
+        let same: Vec<usize> = similar.iter().copied().filter(|&i| same_material(&self.spools[i].material, &e.material)).collect();
         self.preferred_or_most_consumed(if same.is_empty() { &similar } else { &same })
     }
 
@@ -1542,7 +1546,15 @@ impl Store {
                 s.history[idx].material = new_material;
                 s.history[idx].color = new_color;
                 s.history[idx].filament_edited_manually = true;
-                if !s.is_assignment_valid(&s.history[idx]) {
+                // A spool the user picked stays. One matched automatically is picked again if it is
+                // no longer the print's material and color (PLA → PLA Matte leaves the PLA spool).
+                let e = &s.history[idx];
+                let fits = e
+                    .assigned_spool_id
+                    .and_then(|id| s.spools.iter().find(|sp| sp.id == id))
+                    .is_some_and(|sp| same_material(&sp.material, &e.material) && sp.color.trim().eq_ignore_ascii_case(e.color.trim()));
+                let picked_by_user = e.manually_assigned_at.is_some() && s.is_assignment_valid(e);
+                if !picked_by_user && !fits {
                     if let Some(si) = s.best_spool_index(&s.history[idx]) {
                         s.history[idx].assigned_spool_id = Some(s.spools[si].id);
                         s.history[idx].unassigned_from_deleted_spool_id = None;

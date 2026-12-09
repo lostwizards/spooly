@@ -81,6 +81,71 @@ fn matching_prefers_and_falls_back_to_similar_colors() {
 }
 
 #[test]
+fn preset_materials_go_to_spools_of_that_material() {
+    let (_d, mut s) = store();
+    let plain = s.add_spool("PLA".into(), "#FFFFFF".into(), "Bambu Lab".into(), 100.0, 1000.0, None, time::now());
+    let matte = s.add_spool("Matte PLA".into(), "#FFFFFF".into(), "eSUN".into(), 1000.0, 1000.0, None, time::now());
+    let cf = s.add_spool("PLA-CF".into(), "#000000".into(), "".into(), 1000.0, 1000.0, None, time::now());
+    let black = s.add_spool("PLA".into(), "#000000".into(), "".into(), 1000.0, 1000.0, None, time::now());
+    backdate(&mut s, 1);
+    s.import_cloud_history(vec![
+        // The plain PLA spool is the more consumed one, but the preset says Matte.
+        task("1", "Tray", "PLA Matte", "#FFFFFF", 10.0, 40, PrintOutcome::Completed),
+        task("2", "Clip", "PLA Basic", "#FFFFFF", 5.0, 30, PrintOutcome::Completed),
+        task("3", "Arm", "PLA-CF", "#000000", 5.0, 20, PrintOutcome::Completed),
+        task("4", "Knob", "PLA", "#000000", 5.0, 10, PrintOutcome::Completed),
+    ]);
+    let spool_of = |s: &Store, title: &str| s.history.iter().find(|e| e.object_name == title).unwrap().assigned_spool_id;
+    assert_eq!(spool_of(&s, "Tray"), Some(matte.id));
+    assert_eq!(spool_of(&s, "Clip"), Some(plain.id));
+    assert_eq!(spool_of(&s, "Arm"), Some(cf.id));
+    assert_eq!(spool_of(&s, "Knob"), Some(black.id));
+}
+
+#[test]
+fn a_matte_print_without_a_matte_spool_falls_back_to_plain_pla() {
+    let (_d, mut s) = store();
+    let plain = s.add_spool("PLA".into(), "#FFFFFF".into(), "".into(), 1000.0, 1000.0, None, time::now());
+    let _black_matte = s.add_spool("PLA Matte".into(), "#000000".into(), "".into(), 1000.0, 1000.0, None, time::now());
+    backdate(&mut s, 1);
+    s.import_cloud_history(vec![task("1", "Tray", "PLA Matte", "#FFFFFF", 10.0, 10, PrintOutcome::Completed)]);
+    assert_eq!(s.history[0].assigned_spool_id, Some(plain.id));
+}
+
+#[test]
+fn editing_the_filament_moves_only_automatic_matches() {
+    let (_d, mut s) = store();
+    let plain = s.add_spool("PLA".into(), "#FFFFFF".into(), "".into(), 1000.0, 1000.0, None, time::now());
+    let matte = s.add_spool("PLA Matte".into(), "#FFFFFF".into(), "".into(), 1000.0, 1000.0, None, time::now());
+    backdate(&mut s, 1);
+    s.import_cloud_history(vec![
+        task("1", "Auto", "PLA", "#FFFFFF", 10.0, 20, PrintOutcome::Completed),
+        task("2", "Picked", "PLA", "#FFFFFF", 10.0, 10, PrintOutcome::Completed),
+    ]);
+    let id_of = |s: &Store, title: &str| s.history.iter().find(|e| e.object_name == title).unwrap().id;
+    let spool_of = |s: &Store, title: &str| s.history.iter().find(|e| e.object_name == title).unwrap().assigned_spool_id;
+    assert_eq!(spool_of(&s, "Auto"), Some(plain.id));
+    // The user moves "Picked" to the matte spool by hand: an edit must not move it back.
+    s.assign_spool(matte.id, id_of(&s, "Picked"));
+    s.set_filament(id_of(&s, "Auto"), Some("PLA Matte"), None);
+    s.set_filament(id_of(&s, "Picked"), Some("PLA Silk"), None);
+    assert_eq!(spool_of(&s, "Auto"), Some(matte.id));
+    assert_eq!(spool_of(&s, "Picked"), Some(matte.id));
+}
+
+#[test]
+fn materials_compare_by_meaning() {
+    assert!(same_material("PLA Matte", "matte pla"));
+    assert!(same_material("PLA Basic", "PLA"));
+    assert!(!same_material("PLA", "PLA Matte"));
+    assert!(!same_material("PLA", "PLA-CF"));
+    assert_eq!(base_material("Matte PLA"), "pla");
+    assert_eq!(base_material("PLA+"), "pla");
+    assert_eq!(base_material("PLA-CF"), "pla-cf");
+    assert_eq!(base_material("TPU 95A"), "tpu");
+}
+
+#[test]
 fn undo_reverts_only_the_fields_it_changed() {
     let (_d, mut s) = store();
     let sp = s.add_spool("PLA".into(), "#000000".into(), "".into(), 500.0, 1000.0, None, time::now());
